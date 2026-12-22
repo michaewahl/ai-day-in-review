@@ -1,0 +1,17 @@
+{
+  "name": "ai-day-in-review",
+  "version": "1.0.0",
+  "description": "One lesson a day from your own AI prompts, plus a clear look at which tools you used and why.",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "demo": "node render.mjs --data demo/data.json --notes demo/notes.json --out out/demo.html && open out/demo.html",
+    "setup": "node setup.mjs",
+    "report": "node collect.mjs --quiet && node render.mjs && open out/report.html",
+    "share": "node render.mjs --share && open out/report-share.html",
+    "test": "node --test"
+  }
+}

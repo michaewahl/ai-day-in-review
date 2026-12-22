@@ -1,0 +1,62 @@
+{
+ "headline": "Credit notes at work, then a trip planner at home.",
+ "lesson": {
+  "title": "Say what better means",
+  "quotes": [
+   "make the packing list better",
+   "no, shorter",
+   "and group it by day"
+  ],
+  "better": [
+   "Make the packing list ",
+   {
+    "text": "fit on one phone screen",
+    "label": "A size, so \"shorter\" isn't a guess"
+   },
+   ", ",
+   {
+    "text": "grouped by day",
+    "label": "The layout you had in mind"
+   },
+   ". ",
+   {
+    "text": "Keep the medicine reminders.",
+    "label": "What must not get lost"
+   }
+  ],
+  "why": "\"Better\" can mean shorter, clearer or prettier. Naming the result up front saves the AI from guessing.",
+  "try": "Swap \"better\" for the one thing you'd check first."
+ },
+ "followUp": {
+  "seen": true,
+  "text": "You gave the reason when you asked for the photo album.",
+  "quote": "because my parents want an album"
+ },
+ "why": {
+  "claude-work|invoice-parser": {
+   "title": "Invoice parser",
+   "did": "Worked on handling credit notes.",
+   "why": "It's customer data, so it stays on the work login.",
+   "basis": "Your rule"
+  },
+  "claude-personal|trip-planner": {
+   "title": "Trip planner",
+   "did": "Reworked the packing list and sketched a map view.",
+   "why": "Opus did most of it, and Fable took the map design.",
+   "basis": "Your rule"
+  },
+  "chatgpt|recipe-site": {
+   "title": "Recipe site",
+   "did": "Added search by ingredient.",
+   "why": "The project was probably already open in Codex.",
+   "basis": "Inferred"
+  },
+  "gemini|photo-sorter": {
+   "title": "Photo sorter",
+   "did": "Sorted trip photos by place.",
+   "why": "You wanted to compare it with Claude on photos.",
+   "basis": "You said"
+  }
+ },
+ "watch": []
+}
