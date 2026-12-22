@@ -8,10 +8,10 @@
     "node": ">=24"
   },
   "scripts": {
-    "demo": "node render.mjs --data demo/data.json --notes demo/notes.json --out out/demo.html && open out/demo.html",
+    "demo": "node render.mjs --data demo/data.json --notes demo/notes.json --out out/demo.html && node open.mjs out/demo.html",
     "setup": "node setup.mjs",
-    "report": "node collect.mjs --quiet && node render.mjs && open out/report.html",
-    "share": "node render.mjs --share && open out/report-share.html",
+    "report": "node collect.mjs --quiet && node render.mjs && node open.mjs out/report.html",
+    "share": "node render.mjs --share && node open.mjs out/report-share.html",
     "test": "node --test"
   }
 }

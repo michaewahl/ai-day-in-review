@@ -1,4 +1,4 @@
-// Reads the AI usage logs on this Mac and writes out/data.json.
+// Reads the AI usage logs on this computer and writes out/data.json.
 // Read-only on every source. out/ is git-ignored because it holds prompt text.
 //
 //   node collect.mjs                       since the last weekday report time
@@ -10,7 +10,7 @@ import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { readLimits } from "./limits.mjs";
-import { load } from "./local.mjs";
+import { coworkFolders, load } from "./local.mjs";
 import { readSettings } from "./settings.mjs";
 
 const HOME = os.homedir();
@@ -90,6 +90,7 @@ function addPrompt(p) {
   prompts.push({ ...p, text: text.slice(0, 400) });
 }
 
+const slashes = (folder) => (folder ?? "").replaceAll("\\", "/"); // Windows folders use backslashes
 const owners = new Map();
 function ownerOf(cwd) {
   if (!owners.has(cwd)) {
@@ -114,8 +115,8 @@ const APPS = { "claude-vscode": "VS Code", "t3-code": "T3 Code", cli: "Terminal"
 function claudeCode(root, account) {
   for (const file of walk(path.join(HOME, root, "projects"), (n) => n.endsWith(".jsonl"))) {
     const rows = [...jsonl(file)];
-    const cwd = rows.find((r) => r.cwd)?.cwd ?? "";
-    const test = /\/claude-\d+\/.+\/scratchpad(\/|$)/.test(cwd); // Claude testing something in its own temp folder, not the user typing
+    const cwd = slashes(rows.find((r) => r.cwd)?.cwd);
+    const test = /\/(claude-\d+|temp\/claude)\/.+\/scratchpad(\/|$)/i.test(cwd); // Claude testing something in its own temp folder, not the user typing
     const title = rows.findLast((r) => r.customTitle || r.aiTitle);
     const base = { tool: "claude", account, project: projectOf(cwd), owner: ownerOf(cwd), title: title?.customTitle ?? title?.aiTitle ?? "" };
     for (const r of rows) {
@@ -140,8 +141,7 @@ function claudeCode(root, account) {
 
 // ---------- Claude Cowork ----------
 function cowork() {
-  const root = path.join(HOME, "Library/Application Support/Claude/local-agent-mode-sessions");
-  for (const file of walk(root, (n) => n === "audit.jsonl")) {
+  for (const file of coworkFolders().flatMap((folder) => walk(folder, (n) => n === "audit.jsonl"))) {
     try {
       const meta = JSON.parse(fs.readFileSync(`${path.dirname(file)}.json`, "utf8"));
       const account = isWork(meta.emailAddress) ? "work" : "personal";
@@ -166,7 +166,7 @@ function codex() {
     for (const r of jsonl(file)) {
       const ts = Date.parse(r.timestamp);
       const p = r.payload ?? {};
-      if (r.type === "session_meta") at = { ...at, session: p.id, project: projectOf(p.cwd ?? ""), owner: ownerOf(p.cwd ?? ""), title: titles.get(p.id) ?? "" };
+      if (r.type === "session_meta") at = { ...at, session: p.id, project: projectOf(slashes(p.cwd)), owner: ownerOf(slashes(p.cwd)), title: titles.get(p.id) ?? "" };
       if (r.type === "event_msg" && p.type === "thread_settings_applied") model = p.thread_settings.model;
       if (r.type === "event_msg" && p.type === "item_completed" && p.item.type === "UserMessage") addPrompt({ ...at, ts, id: p.item.id, text: textOf(p.item.content) });
       if (r.type === "event_msg" && p.type === "token_count" && p.info?.last_token_usage && inRange(ts)) replies.set(`${p.info.total_token_usage.total_tokens}|${at.session}`, { ...at, ts, model, out: p.info.last_token_usage.output_tokens });
@@ -184,7 +184,7 @@ function gemini() {
     left join projection_projects p on p.project_id = t.project_id
     where m.role = 'user' and (r.provider = 'antigravity' or r.provider_instance_id = 'antigravity')`).all();
   for (const r of rows) {
-    const at = { tool: "gemini", account: settings.gemini, app: "T3 Code", project: r.project ?? "No project", owner: ownerOf(r.cwd ?? ""), title: r.title, session: r.session, ts: Date.parse(r.at) };
+    const at = { tool: "gemini", account: settings.gemini, app: "T3 Code", project: r.project ?? "No project", owner: ownerOf(slashes(r.cwd)), title: r.title, session: r.session, ts: Date.parse(r.at) };
     const message = JSON.parse(r.message);
     const helper = message.createdBy === "agent"; // sent by another AI in T3 Code, not typed by the user
     if (!helper) addPrompt({ ...at, id: r.id, text: message.text ?? "" });

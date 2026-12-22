@@ -1,4 +1,4 @@
-// Reads settings.local.json, which setup.mjs creates. It stays on this Mac; git ignores it.
+// Reads settings.local.json, which setup.mjs creates. It stays on this computer; git ignores it.
 import fs from "node:fs";
 import path from "node:path";
 

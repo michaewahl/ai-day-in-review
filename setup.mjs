@@ -1,8 +1,9 @@
-// First run: finds the AI tools on this Mac, asks which are work or personal, and writes settings.local.json.
+// First run: finds the AI tools on this computer, asks which are work or personal, and writes settings.local.json.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import readline from "node:readline";
+import { coworkFolders } from "./local.mjs";
 import { FILE } from "./settings.mjs";
 
 if (fs.existsSync(FILE)) {
@@ -12,9 +13,9 @@ if (fs.existsSync(FILE)) {
 const HOME = os.homedir();
 const has = (p) => fs.existsSync(path.join(HOME, p));
 const claudeFolders = fs.readdirSync(HOME).filter((name) => /^\.claude(-|$)/.test(name) && has(`${name}/projects`)).sort();
-const found = { cowork: has("Library/Application Support/Claude/local-agent-mode-sessions"), chatgpt: has(".codex/sessions"), gemini: has(".t3/userdata/statev2.sqlite") && has(".gemini") };
+const found = { cowork: coworkFolders().length > 0, chatgpt: has(".codex/sessions"), gemini: has(".t3/userdata/statev2.sqlite") && has(".gemini") };
 if (!claudeFolders.length && !found.chatgpt && !found.gemini) {
-  console.log("No Claude Code, Codex or Gemini logs were found on this Mac, so there is nothing to report yet.");
+  console.log("No Claude Code, Codex or Gemini logs were found on this computer, so there is nothing to report yet.");
   process.exit(1);
 }
 
@@ -34,7 +35,7 @@ async function kind(what) {
   }
 }
 
-console.log("Everything stays on this Mac. This only asks how to label what it found.\n");
+console.log("Everything stays on this computer. This only asks how to label what it found.\n");
 const settings = { workName: "", githubUser: "", timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, reportTime: "17:30", claude: {} };
 for (const folder of claudeFolders) settings.claude[folder] = await kind(`Claude Code login in ~/${folder}`);
 if (found.cowork) settings.cowork = true;

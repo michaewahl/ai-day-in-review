@@ -1,6 +1,6 @@
 # Daily prompt
 
-Give this to an AI agent that can run commands on your Mac, or schedule it. Replace `<folder>` with where this project is.
+Give this to an AI agent that can run commands on your computer, or schedule it. Replace `<folder>` with where this project is.
 
 ---
 
