@@ -4,14 +4,14 @@
 //   node render.mjs --share   out/report-share.html: the lesson in general terms, counts and models. No prompt text, project names or plan limits.
 //   --data, --notes, --out <path>   other files, for testing
 // notes.json is optional, and used only when it is newer than data.json:
-// { "headline": "one short sentence",
-//   "lesson": {                                        optional: the one thing to learn from this period
-//     "title": "the lesson in a few words, general enough to share",
+// { "headline": "one short sentence on the period",
+//   "lesson": {                                        optional: the one thing to learn from this period. It leads the page.
+//     "title": "the lesson in about six words or fewer, general enough to share",
 //     "quotes": ["..."],                               1 to 3 of the reader's own prompts, word for word. Each must appear in a group's samples, or the build stops.
-//     "better": ["text", { "text": "...", "label": "what this part adds" }],   one stronger message. Labeled parts are underlined and explained.
-//     "why": "one or two sentences, general, no private detail",
-//     "try": "one sentence: what to do next time" },
-//   "followUp": { "seen": true | false, "text": "one sentence", "quote": "..." },   optional: did the last lesson show up? Shown only when data.lessons has one from an earlier day.
+//     "better": ["text", { "new": "added part" }],     one stronger message. The "new" parts are highlighted.
+//     "try": "one short sentence: what to do next time",
+//     "why": "one or two sentences on why it helps, general, no private detail. Shown on the share page" },
+//   "followUp": { "text": "one sentence", "quote": "..." },   optional: did the last lesson show up? Shown only when data.lessons has one from an earlier day.
 //   "why": { "<group key>": { "title": "...", "did": "one sentence", "why": "one sentence", "basis": "You said" | "Your rule" | "Inferred" } },
 //   "watch": [{ "title": "...", "text": "..." }],     at most one
 //   "week": "one sentence on the week's pattern" }    optional: Fridays only
@@ -72,25 +72,18 @@ const prompts = SERIES.reduce((sum, [s]) => sum + total(s), 0);
 const lessons = data.lessons ?? [];
 const kept = lessons.filter((l) => l.kept);
 const L = notes.lesson;
-let lessonBox = "";
-if (L) {
-  const adds = (L.better ?? []).filter((p) => p.label);
-  const better = (L.better ?? []).map((p) => (p.label ? `<mark>${esc(p.text)}</mark><sup>${adds.indexOf(p) + 1}</sup>` : esc(p.text ?? p))).join("");
-  const quotes = (L.quotes ?? []).map((q) => `<div class="bub">${esc(q)}</div>`).join("");
-  const pair = quotes && better ? `<div class="ba"><div><div class="tag">You sent${L.quotes.length > 1 ? `, in ${n(L.quotes.length, "message")}` : ""}</div>${quotes}</div>
-<div><div class="tag">One message that does more</div><div class="bub best">${better}</div>${adds.length ? `<ol class="adds">${adds.map((p) => `<li>${esc(p.label)}</li>`).join("")}</ol>` : ""}</div></div>` : "";
-  lessonBox = `<section class="lesson"><div class="tag">${SHARE ? "A lesson from this day" : `Today's lesson${quotes ? ", from your own prompts" : ""}`}</div><h2>${esc(L.title)}</h2>${pair}
-${L.why ? `<p${pair ? ` class="after"` : ""}>${esc(L.why)}</p>` : ""}${L.try ? `<p><strong>Next time.</strong> ${esc(L.try)}</p>` : ""}
-${SHARE ? "" : `<p class="muted reply">Reply <b>keep</b> to save this to your playbook, <b>another</b> for a different lesson, or tell me what I got wrong.</p>`}</section>`;
-} else if (kept.length && !SHARE) {
-  // No new lesson, as on a quiet day: bring one back from the playbook. The pick changes each day.
-  const again = kept[Math.floor(Date.parse(data.untilDay) / 86_400_000) % kept.length];
-  lessonBox = `<section class="lesson"><div class="tag">From your playbook, kept ${onDay(again.day, DATE)}</div><h2>${esc(again.title)}</h2>${again.try ? `<p><strong>Next time.</strong> ${esc(again.try)}</p>` : ""}</section>`;
-}
-// The lesson before this one, and whether it showed up since.
+// The lesson before this one. The page says whether it showed up since.
 const earlier = lessons.findLast((l) => l.day < data.untilDay);
+// With no new lesson, as on a quiet day, one comes back from the playbook. The pick changes each day, and skips the last lesson if it can.
+const pool = kept.length > 1 ? kept.filter((l) => l !== earlier) : kept;
+const again = !L && !SHARE && pool.length ? pool[Math.floor(Date.parse(data.untilDay) / 86_400_000) % pool.length] : null;
+const lesson = L ?? again;
+const quotes = (L?.quotes ?? []).map((q) => `<div>${esc(q)}</div>`).join("");
+const better = (L?.better ?? []).map((p) => (p.new ? `<mark>${esc(p.new)}</mark>` : esc(p))).join("");
+const lessonBody = !lesson ? "" : `${lesson.try ? `<p class="tip">${again ? "From your playbook. " : ""}${esc(lesson.try)}</p>` : ""}
+${quotes && better ? `<dl class="pairs"><dt>You sent</dt><dd class="sent">${quotes}</dd><dt>Stronger</dt><dd class="best">${better}</dd></dl>` : ""}${SHARE && L.why ? `<p>${esc(L.why)}</p>` : ""}${L && !SHARE ? `<p class="muted reply">Reply <b>keep</b> to save it, <b>another</b> to swap it.</p>` : ""}`;
 const F = notes.followUp;
-const followUp = F && earlier && !SHARE ? `<p class="follow"><span class="tag">Last lesson, ${onDay(earlier.day, { weekday: "long" })}</span><strong>${esc(earlier.title)}</strong> <span class="basis">${F.seen ? "Seen today" : "Not seen today"}</span><br>${esc(F.text ?? "")}${F.quote ? ` <q>${esc(F.quote)}</q>` : ""}</p>` : "";
+const followUp = F && earlier && earlier !== again && !SHARE ? `<p class="muted follow">Last lesson, ${onDay(earlier.day, { weekday: "long" })}: <b>${esc(earlier.title)}</b>. ${esc(F.text ?? "")}${F.quote ? ` <q>${esc(F.quote)}</q>` : ""}</p>` : "";
 const playbook = kept.length && !SHARE ? `<details><summary>Your playbook, ${n(kept.length, "lesson")} kept</summary><ul>${kept.toReversed().map((l) => `<li><strong>${esc(l.title)}</strong>${l.try ? ` ${esc(l.try)}` : ""} <span class="muted">${onDay(l.day, { month: "short", day: "numeric" })}</span></li>`).join("")}</ul></details>` : "";
 
 // ---------- which AI answered: one bar, one block per model ----------
@@ -182,7 +175,7 @@ const alerts = SHARE ? "" : [
   ...spent.map((c) => [`${NAME[c.series]}: $${c.used.toFixed(2)} of paid credits spent`, c.cap ? `The cap is $${c.cap}.` : ""]),
 ].map(([title, text]) => `<aside class="hotbox"><strong>${esc(title)}</strong><p>${esc(text)}</p></aside>`).join("");
 
-const answeredSection = prompts ? `<section><h2>Which AI answered${SHARE ? "" : ", and why"}</h2><p class="lede">${n(prompts, "prompt")} you typed${SHARE ? ` across ${n(data.groups.length, "project")}` : ""}, by model</p><div class="split" role="group" aria-label="Prompts by model">${blocks}</div>${used}${quiet ? `<p class="muted">${esc(quiet)}</p>` : ""}${watch}${work}</section>` : "";
+const answeredSection = prompts ? `<section><h2>Which AI answered${SHARE ? "" : ", and why"}</h2><p class="lede">${n(prompts, "prompt")} you typed${SHARE ? ` across ${n(data.groups.length, "project")}` : ""} since ${when(data.since, DAYTIME)}, by model</p><div class="split" role="group" aria-label="Prompts by model">${blocks}</div>${used}${quiet ? `<p class="muted">${esc(quiet)}</p>` : ""}${watch}${work}</section>` : "";
 const daysSection = `<section><h2>${week ? "Your week" : `Your last ${data.daily.length} days`}</h2><p class="lede">${week || pace}</p>
 <div class="plot">${cols}${typical ? `<div class="typical" style="bottom:${(typical * H) / max + 34}px"></div>` : ""}</div>
 <div class="legend">${inChart.map(([s, l]) => `<span>${dot(s)}${l}</span>`).join("")}${typical ? `<span><i class="dash"></i>Typical day, ${typical}</span>` : ""}</div>${table}</section>`;
@@ -190,31 +183,26 @@ const limitsSection = data.limits.length && !SHARE ? `<section><h2>Plan limits</
 const kinds = [["ChatGPT", data.accounts.chatgpt], ["Gemini", data.accounts.gemini]].filter(([, kind]) => kind).map(([name, kind]) => `${name} is a ${kind} login.`).join(" ");
 const foot = SHARE
   ? `<p class="muted">Made from logs on one computer. Counts typed prompts only, so it says nothing about the quality or value of the work.</p>`
-  : `${playbook}${rules}<details><summary>This page stays on this Mac. What isn't counted?</summary><p class="muted">Counted: Claude Code, Cowork, Codex and Gemini runs in T3 Code. Not counted: chats on claude.ai, chatgpt.com and gemini.google.com, phone apps, and prompts typed in the Antigravity app. Plan limits do cover everything each login did, chats included. Work or personal means the login used. ${data.includeWorkText ? "" : "Prompt text from work logins and work folders is left out, unless it was in one of your personal repos. "}${kinds}</p></details>${data.warnings.map((w) => `<p class="muted">${esc(w)}</p>`).join("")}`;
+  : `${followUp}${playbook}${rules}<details><summary>This page stays on this Mac. What isn't counted?</summary><p class="muted">Counted: Claude Code, Cowork, Codex and Gemini runs in T3 Code. Not counted: chats on claude.ai, chatgpt.com and gemini.google.com, phone apps, and prompts typed in the Antigravity app. Plan limits do cover everything each login did, chats included. Work or personal means the login used. ${data.includeWorkText ? "" : "Prompt text from work logins and work folders is left out, unless it was in one of your personal repos. "}${kinds}</p></details>${data.warnings.map((w) => `<p class="muted">${esc(w)}</p>`).join("")}`;
 
 const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI usage</title><script>if(!getComputedStyle(document.documentElement).getPropertyValue("--foreground"))document.documentElement.classList.add("solo")</script><style>
 /* T3 Code supplies the theme. Opened anywhere else, the page uses the second value in each var() and the .solo rules. */
-:root{--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--ink:var(--foreground,#1c1c1a);--soft:var(--muted-foreground,#6b6b66);--line:var(--border,#e4e4df);--bad:var(--destructive,#c9302c);--pop:var(--popover,#fff);--paper:var(--card,#fff);--r:var(--radius,10px)}
-@media (prefers-color-scheme:dark){:root{--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--ink:var(--foreground,#ededea);--soft:var(--muted-foreground,#a0a09a);--line:var(--border,#353532);--bad:var(--destructive,#ef6a63);--pop:var(--popover,#222220);--paper:var(--card,#1b1b1a)}}
+:root{--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--ink:var(--foreground,#1c1c1a);--soft:var(--muted-foreground,#6b6b66);--line:var(--border,#e4e4df);--bad:var(--destructive,#c9302c);--pop:var(--popover,#fff);--hi:#fff0b8;--r:var(--radius,10px)}
+@media (prefers-color-scheme:dark){:root{--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--ink:var(--foreground,#ededea);--soft:var(--muted-foreground,#a0a09a);--line:var(--border,#353532);--bad:var(--destructive,#ef6a63);--pop:var(--popover,#222220);--hi:#45401f}}
 body{margin:0;font:15px/1.5 var(--font-sans,system-ui);color:var(--ink);position:relative}
-h1{font-size:clamp(22px,4.4vw,28px);line-height:1.2;letter-spacing:-.015em;font-weight:650;margin:4px 0 0;text-wrap:balance;max-width:24em}
-h2{font-size:17px;font-weight:650;letter-spacing:-.005em;margin:32px 0 2px}h3{font-size:15px;font-weight:650;margin:0}p{margin:4px 0;text-wrap:pretty}
+h1{font-size:clamp(27px,5.4vw,34px);line-height:1.15;letter-spacing:-.022em;font-weight:680;margin:6px 0 0;text-wrap:balance}
+h2{font-size:17px;font-weight:650;letter-spacing:-.005em;margin:36px 0 2px}h3{font-size:15px;font-weight:650;margin:0}p{margin:4px 0;text-wrap:pretty}
 .muted,.lede,summary{color:var(--soft)}.muted,summary{font-size:13px}.lede{margin:0 0 10px}.n{font-variant-numeric:tabular-nums}
 .dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px;flex:none}
 .claude-work{background:var(--s1);color:#fff}.claude-personal{background:var(--s2);color:#141414}.chatgpt{background:var(--s3);color:#141414}.gemini{background:var(--s4);color:#141414}
 .solo{background:#fcfcfa;color-scheme:light dark}@media (prefers-color-scheme:dark){.solo{background:#161615}}.solo body{max-width:728px;margin:0 auto;padding:36px 20px 48px}
 .tag{display:block;font-size:13px;color:var(--soft)}
-aside,.lesson{background:color-mix(in srgb,var(--ink) 5%,transparent);border-radius:var(--r);padding:16px}aside strong{display:block}aside p{margin:2px 0 0}
-.hotbox{margin-top:16px;background:none;box-shadow:inset 0 0 0 1.5px var(--bad)}
-.lesson{margin-top:18px}.lesson h2{font-size:21px;letter-spacing:-.01em;margin:0 0 12px}.lesson strong{font-weight:650}
-.ba{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:14px 24px;margin-bottom:14px}
-.bub{width:fit-content;max-width:100%;box-sizing:border-box;margin-top:6px;padding:7px 12px;border:1px solid color-mix(in srgb,var(--ink) 22%,transparent);border-radius:14px 14px 14px 4px;color:var(--soft);overflow-wrap:anywhere}
-.best{background:var(--paper);border-color:transparent;box-shadow:0 0 0 1px var(--line),0 1px 3px rgb(0 0 0/.06);color:var(--ink);padding:10px 14px;-webkit-user-select:all;user-select:all}
-mark{background:none;color:inherit;font-weight:600;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,var(--ink) 40%,transparent)}
-sup{font-size:10px;font-weight:650;line-height:0;margin-left:1px;color:var(--soft)}
-.adds{list-style:none;counter-reset:a;margin:8px 0 0;padding:0;font-size:13px;color:var(--soft)}.adds li{counter-increment:a;padding-left:20px;position:relative}.adds li::before{content:counter(a);position:absolute;left:2px;font-weight:650;font-size:11px;line-height:20px}
-.reply{margin-top:10px}.reply b{font-weight:650;color:var(--ink)}
-.follow{margin:18px 0 -4px;padding-left:12px;border-left:2px solid var(--line)}.follow strong{font-weight:650}q{color:var(--soft)}
+.hotbox{border-radius:var(--r);padding:14px 16px;margin:0 0 20px;box-shadow:inset 0 0 0 1.5px var(--bad)}.hotbox strong{display:block}.hotbox p{margin:2px 0 0}
+header p{margin:0}.tip{font-size:17px;color:var(--soft)}header h1+.tip{margin-top:6px}.tip+p:not(.reply){margin-top:12px}
+.pairs{display:grid;grid-template-columns:84px minmax(0,1fr);gap:14px 0;margin:22px 0 0}.pairs dt{font-size:13px;line-height:25px;color:var(--soft)}.pairs dd{margin:0;overflow-wrap:anywhere;text-wrap:pretty}
+.sent{color:var(--soft);font-size:16px;line-height:25px}.best{font-size:20px;line-height:1.5;letter-spacing:-.005em}.pairs dt:last-of-type{line-height:30px}
+mark{background:var(--hi);color:inherit;border-radius:3px;padding:.05em .16em;margin:0 -.02em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+header .reply{margin-top:20px}.muted b{font-weight:650;color:var(--ink)}.follow{padding:6px 0}
 .split{display:flex;gap:2px;height:28px;margin:10px 0}.split b{border-radius:4px;min-width:3px;font:600 12px/28px var(--font-sans,system-ui);padding-left:8px;box-sizing:border-box;white-space:nowrap}.split b:empty{padding:0}
 .who{display:flex;flex-wrap:wrap;align-items:baseline;padding:2px 0}.who strong{font-weight:600;width:140px}.who .sum{width:44px;font-variant-numeric:tabular-nums;font-weight:600}
 article{padding:12px 0 10px;border-top:1px solid var(--line)}article:first-of-type{margin-top:12px}.head{display:flex;justify-content:space-between;align-items:baseline;gap:16px}.head .n{color:var(--soft);font-size:13px;white-space:nowrap}
@@ -234,11 +222,11 @@ summary{cursor:pointer;padding:6px 0;width:fit-content;border-radius:4px;list-st
 .foot{margin-top:20px;border-top:1px solid var(--line);padding-top:8px}
 #tip{position:absolute;z-index:2;pointer-events:none;white-space:pre;font-size:12px;line-height:1.5;padding:8px 11px;border-radius:8px;background:var(--pop);border:1px solid var(--line);box-shadow:0 4px 14px rgb(0 0 0/.12);display:none}#tip::first-line{font-weight:650}
 :focus-visible{outline:2px solid var(--ring,var(--s1));outline-offset:2px}
-@media (max-width:480px){.ba{grid-template-columns:minmax(0,1fr)}.who .muted{flex-basis:100%;padding-left:18px}.head{flex-wrap:wrap;gap:0 16px}}
+@media (max-width:480px){.pairs{grid-template-columns:minmax(0,1fr);gap:0}.pairs dt:last-of-type{margin-top:14px}.who .muted{flex-basis:100%;padding-left:18px}.head{flex-wrap:wrap;gap:0 16px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 </style></head><body>
-<header>${data.demo ? `<div class="muted"><strong>Example with made-up data</strong></div>` : ""}<div class="muted">${when(data.until, { weekday: "long", month: "long", day: "numeric" })} · since ${when(data.since, DAYTIME)}</div><h1>${esc(headline)}</h1></header>
-${alerts}${followUp}${lessonBox}
+${data.demo ? `<p class="muted"><b>Example with made-up data</b></p>` : ""}${alerts}
+<header><p class="muted">${when(data.until, { weekday: "long", month: "long", day: "numeric" })}${lesson ? ` · ${esc(headline)}` : ""}</p><h1>${esc(lesson ? lesson.title : headline)}</h1>${lessonBody}</header>
 ${answeredSection}
 <div class="pair">${daysSection}${limitsSection}</div>
 <div class="foot">${foot}</div>

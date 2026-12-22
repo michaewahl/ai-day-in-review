@@ -10,26 +10,22 @@
   "better": [
    "Make the packing list ",
    {
-    "text": "fit on one phone screen",
-    "label": "A size, so \"shorter\" isn't a guess"
+    "new": "fit on one phone screen"
    },
    ", ",
    {
-    "text": "grouped by day",
-    "label": "The layout you had in mind"
+    "new": "grouped by day"
    },
    ". ",
    {
-    "text": "Keep the medicine reminders.",
-    "label": "What must not get lost"
+    "new": "Keep the medicine reminders."
    }
   ],
-  "why": "\"Better\" can mean shorter, clearer or prettier. Naming the result up front saves the AI from guessing.",
-  "try": "Swap \"better\" for the one thing you'd check first."
+  "why": "“Better” can mean shorter, clearer or prettier. Naming the result up front saves the AI from guessing.",
+  "try": "Swap “better” for the one thing you’d check first."
  },
  "followUp": {
-  "seen": true,
-  "text": "You gave the reason when you asked for the photo album.",
+  "text": "It showed up when you asked for the photo album:",
   "quote": "because my parents want an album"
  },
  "why": {
