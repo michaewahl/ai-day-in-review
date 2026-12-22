@@ -50,6 +50,7 @@ test("work prompts are counted, but their text is never saved", () => {
   log(".claude", "text from work");
   log(".claude-home", "text from home");
   log(".claude-home", "text from a work folder", "/nowhere/acme-api");
+  log(".claude-home", "text from an AI test run", "/private/tmp/claude-501/project/session/scratchpad/try");
   const run = spawnSync("node", ["collect.mjs", "--quiet"], { cwd: app, env: { ...process.env, HOME: home }, encoding: "utf8" });
   assert.equal(run.status, 0, run.stderr);
   const saved = fs.readFileSync(path.join(app, "out/data.json"), "utf8");
@@ -57,4 +58,5 @@ test("work prompts are counted, but their text is never saved", () => {
   assert.ok(saved.includes("text from home"));
   assert.ok(!saved.includes("text from work"));
   assert.ok(!saved.includes("text from a work folder"));
+  assert.ok(!saved.includes("text from an AI test run"));
 });

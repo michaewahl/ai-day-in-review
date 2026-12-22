@@ -115,6 +115,7 @@ function claudeCode(root, account) {
   for (const file of walk(path.join(HOME, root, "projects"), (n) => n.endsWith(".jsonl"))) {
     const rows = [...jsonl(file)];
     const cwd = rows.find((r) => r.cwd)?.cwd ?? "";
+    const test = /\/claude-\d+\/.+\/scratchpad(\/|$)/.test(cwd); // Claude testing something in its own temp folder, not the user typing
     const title = rows.findLast((r) => r.customTitle || r.aiTitle);
     const base = { tool: "claude", account, project: projectOf(cwd), owner: ownerOf(cwd), title: title?.customTitle ?? title?.aiTitle ?? "" };
     for (const r of rows) {
@@ -125,7 +126,9 @@ function claudeCode(root, account) {
       if (r.type === "assistant" && r.message?.model !== "<synthetic>") {
         const old = replies.get(r.message.id);
         const out = r.message.usage?.output_tokens ?? 0;
-        if (!old || out > old.out) replies.set(r.message.id, { ...at, model: r.message.model, out, helper: Boolean(r.isSidechain) });
+        if (!old || out > old.out) replies.set(r.message.id, { ...at, model: r.message.model, out, helper: test || Boolean(r.isSidechain) });
+      } else if (test) {
+        continue;
       } else if (r.type === "user" && !r.isMeta && !r.isSidechain && !r.isCompactSummary && ["sdk", "typed", "suggestion_accepted"].includes(r.promptSource) && human(r.origin?.kind)) {
         addPrompt({ ...at, id: r.uuid, text: textOf(r.message.content) });
       } else if (r.type === "attachment" && r.attachment?.type === "queued_command" && r.attachment.commandMode === "prompt" && !r.isSidechain && human(r.attachment.origin?.kind)) {
